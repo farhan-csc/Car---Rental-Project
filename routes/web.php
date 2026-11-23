@@ -8,14 +8,25 @@ use Illuminate\Support\Facades\Route;
 });*/
 
 Route::get('/', function () {
-    // Ambil mobil aktif, urutkan dari yang terbaru, tampilkan 8 mobil
     $cars = \Illuminate\Support\Facades\DB::table('cars')
                 ->where('status', 'aktif')
-                ->orderBy('created_at', 'desc') // Urutkan dari yang paling baru ditambahkan
-                ->take(8) // Tampilkan 8 mobil
+                ->orderBy('created_at', 'desc')
+                ->take(8)
                 ->get();
-    return view('welcome', compact('cars'));
+                
+    // Ambil daftar merek yang unik dari tabel cars
+    $brands = \Illuminate\Support\Facades\DB::table('cars')
+                ->where('status', 'aktif')
+                ->select('brand')
+                ->distinct()
+                ->orderBy('brand', 'asc')
+                ->pluck('brand');
+
+    return view('welcome', compact('cars', 'brands'));
 });
+
+// Rute Pencarian Mobil
+Route::get('/search', [App\Http\Controllers\BookingController::class, 'search'])->name('car.search');
 
 Route::get('/dashboard', function () {
     return view('dashboard');

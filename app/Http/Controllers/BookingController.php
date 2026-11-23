@@ -176,4 +176,38 @@ class BookingController extends Controller
         $booking = Booking::where('payment_token', $token)->firstOrFail();
         return view('booking-success', compact('booking'));
     }
+
+    public function search(Request $request)
+    {
+        $pickup = $request->input('pickup_at');
+        $return = $request->input('return_due_at');
+        $brand = $request->input('brand'); // Ambil input merek
+
+        $query = DB::table('cars')->where('status', 'aktif');
+
+        // Filter berdasarkan Merek (jika dipilih)
+        if ($brand) {
+            $query->where('brand', $brand);
+        }
+
+        // Filter berdasarkan Tanggal (jika diisi)
+        if ($pickup && $return) {
+            $bookedCarIds = DB::table('bookings')
+                ->whereIn('status', ['menunggu_pembayaran', 'menunggu_verifikasi', 'dikonfirmasi', 'sedang_disewa'])
+                ->where(function ($q) use ($pickup, $return) {
+                    $q->where('pickup_at', '<', $return)
+                    ->where('return_due_at', '>', $pickup);
+                })
+                ->pluck('car_id')
+                ->toArray();
+
+            if (count($bookedCarIds) > 0) {
+                $query->whereNotIn('id', $bookedCarIds);
+            }
+        }
+
+        $cars = $query->get();
+
+        return view('search-results', compact('cars', 'pickup', 'return', 'brand'));
+    }
 }

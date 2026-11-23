@@ -17,52 +17,54 @@
             <p class="text-base md:text-lg text-gray-200 mb-16 md:mb-12 max-w-xl">Experience the epitome of amazing journey with our top picks.</p>
             
             <!-- Kotak Pencarian Bergaya -->
-            <div class="relative bg-white p-2 rounded-xl shadow-2xl flex flex-col md:flex-row gap-2 max-w-4xl">
-                <!-- Tabs Sewa -->
+            <form action="{{ route('car.search') }}" method="GET" class="relative bg-white p-2 rounded-xl shadow-2xl flex flex-col md:flex-row gap-2 max-w-4xl">
+                <!-- Tabs Sewa (Tetap) -->
                 <div class="absolute -top-12 left-0 flex gap-2">
-                    <button class="bg-white text-black rounded-t-lg px-6 py-2.5 text-xs font-bold shadow-sm">
-                        Lepas Kunci
-                    </button>
-                    <button class="bg-black/30 backdrop-blur-md text-white rounded-t-lg px-6 py-2.5 text-xs font-medium hover:bg-black/50 transition">
-                        Dengan Sopir
-                    </button>
+                    <button type="button" class="bg-white text-black rounded-t-lg px-6 py-2.5 text-xs font-bold shadow-sm">Lepas Kunci</button>
+                    <button type="button" class="bg-black/30 backdrop-blur-md text-white rounded-t-lg px-6 py-2.5 text-xs font-medium hover:bg-black/50 transition">Dengan Sopir</button>
                 </div>
 
-                <!-- Input 1 -->
+                <!-- Input 1: Pilih Merek -->
                 <div class="flex-1 min-w-0 px-4 py-3 border-b md:border-b-0 md:border-r border-gray-100 flex flex-col justify-center">
-                    <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 whitespace-nowrap">Pick Up Location</label>
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 whitespace-nowrap">Pilih Merek</label>
                     <div class="flex items-center gap-2">
-                        <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                        <input type="text" placeholder="City, airport or station" class="w-full border-none p-0 text-sm font-medium text-gray-900 focus:ring-0 placeholder-gray-400 bg-transparent outline-none truncate">
+                        <!-- Ikon Mobil -->
+                        <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                        <select name="brand" class="w-full border-none p-0 text-sm font-medium text-gray-900 focus:ring-0 bg-transparent outline-none cursor-pointer truncate">
+                            <option value="">Semua Merek</option>
+                            @foreach($brands as $brand)
+                                <option value="{{ $brand }}">{{ $brand }}</option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
 
-                <!-- Input 2 -->
+                <!-- Input 2: Pickup Date -->
                 <div class="flex-1 min-w-0 px-4 py-3 border-b md:border-b-0 md:border-r border-gray-100 flex flex-col justify-center">
                     <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 whitespace-nowrap">Pick Up Date & Time</label>
                     <div class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        <input type="datetime-local" class="w-full border-none p-0 text-sm font-medium text-gray-900 focus:ring-0 bg-transparent outline-none cursor-pointer">
+                        <input type="datetime-local" name="pickup_at" required class="w-full border-none p-0 text-sm font-medium text-gray-900 focus:ring-0 bg-transparent outline-none cursor-pointer">
                     </div>
                 </div>
 
-                <!-- Input 3 -->
+                <!-- Input 3: Return Date -->
                 <div class="flex-1 min-w-0 px-4 py-3 flex flex-col justify-center">
                     <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 whitespace-nowrap">Return Date & Time</label>
                     <div class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        <input type="datetime-local" class="w-full border-none p-0 text-sm font-medium text-gray-900 focus:ring-0 bg-transparent outline-none cursor-pointer">
+                        <input type="datetime-local" name="return_due_at" required class="w-full border-none p-0 text-sm font-medium text-gray-900 focus:ring-0 bg-transparent outline-none cursor-pointer">
                     </div>
                 </div>
 
-                <!-- Tombol Search (Diperbaiki: Tidak melar, tapi memenuhi tinggi container) -->
+                <!-- Tombol Search -->
                 <div class="p-2 pb-4 md:pb-2 flex items-center justify-center shrink-0">
-                    <button class="w-full md:w-auto h-auto md:h-full py-3 md:py-0 bg-black text-white px-8 rounded-lg text-sm font-bold hover:bg-gray-800 transition flex items-center justify-center gap-2 shadow-md">
+                    <button type="submit" class="w-full md:w-auto h-auto md:h-full py-3 md:py-0 bg-black text-white px-8 rounded-lg text-sm font-bold hover:bg-gray-800 transition flex items-center justify-center gap-2 shadow-md">
                         Search
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
                     </button>
                 </div>
-            </div>
+            </form>
         </div>
     </div>
 

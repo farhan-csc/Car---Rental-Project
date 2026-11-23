@@ -72,11 +72,11 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                         <div>
                             <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Tanggal Ambil</label>
-                            <input type="datetime-local" name="pickup_at" id="pickup_at" class="w-full border-gray-300 rounded-lg focus:ring-black focus:border-black text-sm p-2.5" required>
+                            <input type="datetime-local" name="pickup_at" id="pickup_at" value="{{ request('pickup_at') }}" class="w-full border-gray-300 rounded-lg focus:ring-black focus:border-black text-sm p-2.5" required>
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Tanggal Kembali</label>
-                            <input type="datetime-local" name="return_due_at" id="return_due_at" class="w-full border-gray-300 rounded-lg focus:ring-black focus:border-black text-sm p-2.5" required>
+                            <input type="datetime-local" name="return_due_at" id="return_due_at" value="{{ request('return_due_at') }}" class="w-full border-gray-300 rounded-lg focus:ring-black focus:border-black text-sm p-2.5" required>
                         </div>
                     </div>
 
