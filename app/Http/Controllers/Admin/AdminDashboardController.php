@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Booking;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use App\Notifications\BookingStatusChanged;
+use Illuminate\Support\Facades\Notification;
 
 class AdminDashboardController extends Controller
 {
@@ -58,6 +61,11 @@ class AdminDashboardController extends Controller
 
         DB::beginTransaction();
         try {
+            // Ambil data kontak penyewa (Tamu atau Pelanggan)
+            $phone = $booking->guest_phone ?? $booking->user->phone ?? null;
+            $email = $booking->guest_email ?? $booking->user->email ?? null;
+            $nama = $booking->guest_name ?? $booking->user->name ?? 'Pelanggan';
+
             if ($request->action === 'accept') {
                 // Sesuai FR-073: Ubah status pesanan menjadi Dikonfirmasi
                 $booking->update(['status' => 'dikonfirmasi']);
@@ -77,18 +85,20 @@ class AdminDashboardController extends Controller
                 ]);
 
                 $message = 'Pembayaran berhasil diverifikasi. Status pesanan: Dikonfirmasi.';
+                $pesanNotif = "Pembayaran untuk pesanan *{$booking->booking_code}* telah kami terima. Silakan datang sesuai jadwal pengambilan.";
+
             } else {
-                // LOGIKA BARU SESUAI FR-075
+                // LOGIKA PENOLAKAN (Sesuai FR-075)
                 $deadline = \Carbon\Carbon::parse($booking->payment_deadline);
                 
                 if (\Carbon\Carbon::now()->greaterThan($deadline)) {
-                    // Jika sudah lewat batas waktu, ubah status jadi kedaluwarsa
                     $booking->update(['status' => 'kedaluwarsa']);
                     $message = 'Pembayaran ditolak. Batas waktu sudah lewat, pesanan menjadi Kedaluwarsa.';
+                    $pesanNotif = "Mohon maaf, pembayaran ditolak dan batas waktu telah lewat. Pesanan *{$booking->booking_code}* telah kedaluwarsa.";
                 } else {
-                    // Jika belum lewat batas waktu, kembalikan ke menunggu pembayaran
                     $booking->update(['status' => 'menunggu_pembayaran']);
                     $message = 'Pembayaran ditolak. Pesanan dikembalikan ke status Menunggu Pembayaran.';
+                    $pesanNotif = "Mohon maaf, pembayaran ditolak. Alasan: {$request->reject_reason}. Silakan unggah ulang bukti transfer melalui link: " . url('/checkout/' . $booking->payment_token);
                 }
                 
                 // Update status payment di tabel payments
@@ -96,6 +106,21 @@ class AdminDashboardController extends Controller
                     'status' => 'ditolak',
                     'reject_reason' => $request->reject_reason,
                 ]);
+            }
+
+            // ==========================================
+            // KIRIM NOTIFIKASI (WA & EMAIL)
+            // ==========================================
+            
+            // 1. Kirim WhatsApp
+            if ($phone) {
+                $this->sendWhatsApp($phone, "Halo *{$nama}*,\n\n" . $pesanNotif . "\n\nTerima kasih,\nHorizon Car Rental");
+            }
+
+            // 2. Kirim Email (via Mailtrap untuk testing)
+            if ($email) {
+                Notification::route('mail', $email)
+                            ->notify(new BookingStatusChanged($booking, $pesanNotif));
             }
 
             DB::commit();
@@ -384,11 +409,13 @@ class AdminDashboardController extends Controller
 
     public function cancelBooking(Request $request, Booking $booking)
     {
-        // Validasi alasan wajib diisi (FR-076)
         $request->validate([
             'cancel_reason' => 'required|string',
             'cancel_status' => 'required|in:dibatalkan,kedaluwarsa'
         ]);
+
+        // Simpan status sebelumnya untuk pesan
+        $statusText = $request->cancel_status === 'dibatalkan' ? 'DIBATALKAN' : 'KEDALUWARSA';
 
         // Update status pesanan
         $booking->update([
@@ -397,9 +424,30 @@ class AdminDashboardController extends Controller
             'cancelled_at' => now(),
         ]);
 
+        // --- LOGIKA NOTIFIKASI ---
+        $phone = $booking->guest_phone ?? $booking->user->phone ?? null;
+        $email = $booking->guest_email ?? $booking->user->email ?? null;
+        $nama = $booking->guest_name ?? $booking->user->name ?? 'Pelanggan';
+
+        $pesanNotif = "Mohon maaf, pesanan Anda dengan kode *{$booking->booking_code}* telah *{$statusText}*.\n"
+                    . "Alasan: {$request->cancel_reason}\n\n"
+                    . "Jika Anda merasa ini sebuah kesalahan, silakan hubungi Admin kami.";
+
+        // 1. Kirim WhatsApp
+        if ($phone) {
+            $this->sendWhatsApp($phone, "Halo *{$nama}*,\n\n" . $pesanNotif . "\n\nTerima kasih,\nHorizon Car Rental");
+        }
+
+        // 2. Kirim Email
+        if ($email) {
+            \Illuminate\Support\Facades\Notification::route('mail', $email)
+                        ->notify(new \App\Notifications\BookingStatusChanged($booking, $pesanNotif));
+        }
+        // --- SELESAI ---
+
         $message = $request->cancel_status === 'dibatalkan' 
-            ? 'Pesanan berhasil dibatalkan.' 
-            : 'Pesanan berhasil diubah menjadi Kedaluwarsa.';
+            ? 'Pesanan berhasil dibatalkan dan notifikasi telah dikirim.' 
+            : 'Pesanan berhasil diubah menjadi Kedaluwarsa dan notifikasi telah dikirim.';
 
         return back()->with('success', $message);
     }
@@ -469,5 +517,26 @@ class AdminDashboardController extends Controller
         }
         DB::table('bank_accounts')->where('id', $id)->delete();
         return back()->with('success', 'Rekening bank berhasil dihapus.');
+    }
+
+    private function sendWhatsApp($phone, $message)
+    {
+        if (!$phone) return;
+
+        // Format nomor: pastikan diawali 62
+        if (str_starts_with($phone, '0')) {
+            $phone = '62' . substr($phone, 1);
+        }
+
+        try {
+            \Illuminate\Support\Facades\Http::withHeaders([
+                'Authorization' => config('services.fonnte.token'),
+            ])->post('https://api.fonnte.com/send', [
+                'target' => $phone,
+                'message' => $message,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Gagal kirim WA: ' . $e->getMessage());
+        }
     }
 }

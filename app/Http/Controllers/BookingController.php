@@ -130,24 +130,66 @@ class BookingController extends Controller
             'proof' => 'required|file|mimes:jpg,jpeg,png|max:5120',
         ]);
 
+        // --- 1. LOGIKA KTP (Insert atau Update) ---
         if ($request->hasFile('ktp')) {
             $ktpPath = $request->file('ktp')->store('documents/ktp', 'local');
-            DB::table('documents')->insert([
-                'booking_id' => $booking->id, 'user_id' => $booking->user_id,
-                'type' => 'ktp', 'file_path' => $ktpPath, 'status' => 'menunggu_verifikasi',
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
+            
+            $existingKtp = DB::table('documents')
+                ->where('booking_id', $booking->id)
+                ->where('type', 'ktp')
+                ->first();
+
+            if ($existingKtp) {
+                // Hapus file lama jika ada
+                if (\Storage::disk('local')->exists($existingKtp->file_path)) {
+                    \Storage::disk('local')->delete($existingKtp->file_path);
+                }
+                // Update data lama
+                DB::table('documents')->where('id', $existingKtp->id)->update([
+                    'file_path' => $ktpPath,
+                    'status' => 'menunggu_verifikasi',
+                    'reject_reason' => null,
+                    'updated_at' => now(),
+                ]);
+            } else {
+                // Insert data baru
+                DB::table('documents')->insert([
+                    'booking_id' => $booking->id, 'user_id' => $booking->user_id,
+                    'type' => 'ktp', 'file_path' => $ktpPath, 'status' => 'menunggu_verifikasi',
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
         }
 
+        // --- 2. LOGIKA SIM (Insert atau Update) ---
         if ($request->hasFile('sim')) {
             $simPath = $request->file('sim')->store('documents/sim', 'local');
-            DB::table('documents')->insert([
-                'booking_id' => $booking->id, 'user_id' => $booking->user_id,
-                'type' => 'sim', 'file_path' => $simPath, 'status' => 'menunggu_verifikasi',
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
+            
+            $existingSim = DB::table('documents')
+                ->where('booking_id', $booking->id)
+                ->where('type', 'sim')
+                ->first();
+
+            if ($existingSim) {
+                if (\Storage::disk('local')->exists($existingSim->file_path)) {
+                    \Storage::disk('local')->delete($existingSim->file_path);
+                }
+                DB::table('documents')->where('id', $existingSim->id)->update([
+                    'file_path' => $simPath,
+                    'status' => 'menunggu_verifikasi',
+                    'reject_reason' => null,
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('documents')->insert([
+                    'booking_id' => $booking->id, 'user_id' => $booking->user_id,
+                    'type' => 'sim', 'file_path' => $simPath, 'status' => 'menunggu_verifikasi',
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
         }
 
+        // --- 3. LOGIKA BUKTI TRANSFER (Selalu Insert Baru karena satu pesanan bisa banyak pembayaran) ---
         if ($request->hasFile('proof')) {
             $proofPath = $request->file('proof')->store('payments', 'local');
             $amountToPay = $booking->payment_option === 'dp' ? $booking->dp_amount : $booking->total_amount;
@@ -160,7 +202,7 @@ class BookingController extends Controller
             ]);
         }
 
-        // Ubah status
+        // Ubah status pesanan
         $booking->update(['status' => 'menunggu_verifikasi']);
 
         // Hapus session
