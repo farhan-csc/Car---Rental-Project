@@ -134,6 +134,8 @@
 
         pickupInput.addEventListener('change', calculatePrice);
         returnInput.addEventListener('change', calculatePrice);
+
+        calculatePrice(); 
     });
 </script>
 @endsection
