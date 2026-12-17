@@ -50,53 +50,77 @@
 <!-- Grafik Placeholder (Untuk memiripkan desain referensi) -->
 <div class="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm mb-8">
     
-    <!-- Grafik Pendapatan Dinamis -->
-<div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm mb-8">
-    <div class="flex justify-between items-center mb-6">
-        <h3 class="font-bold text-lg text-gray-900">Grafik Transaksi</h3>
-        
-        <!-- Dropdown Filter -->
-        <form action="{{ route('admin.dashboard') }}" method="GET">
-            <select name="filter" onchange="this.form.submit()" class="text-sm border-gray-200 rounded-lg bg-gray-50 text-gray-600 focus:ring-0 cursor-pointer">
-                <option value="5days" {{ $filter == '5days' ? 'selected' : '' }}>5 Hari Terakhir</option>
-                <option value="1week" {{ $filter == '1week' ? 'selected' : '' }}>1 Minggu Terakhir</option>
-                <option value="1month" {{ $filter == '1month' ? 'selected' : '' }}>1 Bulan Terakhir</option>
-                <option value="1year" {{ $filter == '1year' ? 'selected' : '' }}>1 Tahun Terakhir</option>
-            </select>
-        </form>
-    </div>
+<!-- Grid untuk 2 Grafik -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
     
-    <!-- Grafik Batang Dinamis -->
-    <div class="flex items-end justify-between h-64 gap-2 px-2 mt-4 overflow-x-auto">
-        @if($chartData->isEmpty())
-            <div class="w-full h-full flex items-center justify-center text-gray-400 text-sm">Belum ada data pada periode ini.</div>
-        @else
-            @php
-                $maxAmount = $chartData->max('total_amount') ?: 1; 
-            @endphp
-
-            @foreach($chartData as $data)
-            @php
-                $heightPercent = ($data->total_amount / $maxAmount) * 100;
-                $heightPercent = max($heightPercent, 10); 
-            @endphp
-            <div class="flex flex-col items-center justify-end gap-3 w-full min-w-[40px] h-full group">
-                <div class="w-full bg-gray-100 rounded-t-md relative h-full flex items-end">
-                    <div class="w-full bg-black rounded-t-md transition-all duration-300 group-hover:bg-gray-800 relative" style="height: {{ $heightPercent }}%;">
-                        <div class="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-black text-white text-[10px] py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-10">
-                            Rp {{ number_format($data->total_amount / 1000, 0) }}k
+    <!-- GRAFIK PENDAPATAN (Kiri - Lebar 2/3) -->
+    <div class="lg:col-span-2 bg-white rounded-3xl p-6 border border-gray-200 shadow-sm">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="font-bold text-lg text-gray-900">Grafik Pendapatan</h3>
+            
+            <form action="{{ route('admin.dashboard') }}" method="GET">
+                <select name="filter" onchange="this.form.submit()" class="text-sm border-gray-200 rounded-lg bg-gray-50 text-gray-600 focus:ring-0 cursor-pointer">
+                    <option value="5days" {{ $filter == '5days' ? 'selected' : '' }}>5 Hari Terakhir</option>
+                    <option value="1week" {{ $filter == '1week' ? 'selected' : '' }}>1 Minggu Terakhir</option>
+                    <option value="1month" {{ $filter == '1month' ? 'selected' : '' }}>1 Bulan Terakhir</option>
+                    <option value="1year" {{ $filter == '1year' ? 'selected' : '' }}>1 Tahun Terakhir</option>
+                </select>
+            </form>
+        </div>
+        
+        <div class="flex items-end justify-between h-64 gap-2 px-2 mt-4 overflow-x-auto">
+            @if($chartData->isEmpty())
+                <div class="w-full h-full flex items-center justify-center text-gray-400 text-sm">Belum ada data pendapatan.</div>
+            @else
+                @php $maxAmount = $chartData->max('total') ?: 1; @endphp
+                @foreach($chartData as $data)
+                @php
+                    $heightPercent = ($data->total / $maxAmount) * 100;
+                    $heightPercent = max($heightPercent, 5); 
+                @endphp
+                <div class="flex flex-col items-center justify-end gap-3 w-full min-w-[40px] h-full group">
+                    <div class="w-full bg-gray-100 rounded-t-md relative h-full flex items-end">
+                        <div class="w-full bg-black rounded-t-md transition-all duration-300 group-hover:bg-gray-800 relative" style="height: {{ $heightPercent }}%;">
+                            <!-- Tooltip di dalam batang (Top-2) -->
+                            <div class="absolute top-2 left-1/2 transform -translate-x-1/2 bg-white text-black text-[10px] font-bold py-1 px-2 rounded shadow-md opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-20 border border-gray-200">
+                                Rp {{ number_format($data->total / 1000, 0) }}k
+                            </div>  
                         </div>
                     </div>
+                    <span class="text-[10px] text-gray-400 font-medium truncate w-full text-center">
+                        {{ \Carbon\Carbon::parse($data->date)->format('d M') }}
+                    </span>
                 </div>
-                <span class="text-[10px] text-gray-400 font-medium truncate w-full text-center">{{ $data->booking_code }}</span>
-            </div>
-            @endforeach
-        @endif
+                @endforeach
+            @endif
+        </div>
     </div>
+
+    <!-- MOBIL TERLARIS (Kanan - Lebar 1/3) -->
+    <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm">
+        <h3 class="font-bold text-lg text-gray-900 mb-6">Mobil Terlaris</h3>
+        <div class="space-y-4">
+            @forelse($topCars as $index => $car)
+            <div>
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-sm font-medium text-gray-700">{{ $loop->iteration }}. {{ $car->name }}</span>
+                    <span class="text-xs font-bold text-gray-900">{{ $car->total_sewa }}x</span>
+                </div>
+                <!-- Progress Bar -->
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div class="bg-black h-2 rounded-full" style="width: {{ ($car->total_sewa / $topCars->max('total_sewa')) * 100 }}%"></div>
+                </div>
+            </div>
+            @empty
+            <p class="text-sm text-gray-400 text-center">Belum ada data penyewaan.</p>
+            @endforelse
+        </div>
+    </div>
+
 </div>
 
 <!-- Tabel Transaksi Terbaru -->
-<div class="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden mb-8">
+<div class="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden mb-8">
     <div class="px-6 py-5 flex justify-between items-center border-b border-gray-50">
         <h3 class="font-bold text-lg text-gray-900">Transaction History</h3>
         <a href="{{ route('admin.bookings.index') }}" class="text-sm text-gray-600 font-medium hover:text-black">View All</a>

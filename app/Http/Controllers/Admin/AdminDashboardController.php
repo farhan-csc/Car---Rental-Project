@@ -20,24 +20,41 @@ class AdminDashboardController extends Controller
         
         $recentBookings = Booking::with('car')->orderBy('created_at', 'desc')->take(5)->get();
 
-        // LOGIKA FILTER GRAFIK
-        $filter = $request->get('filter', '1month'); // Default 1 bulan
-        $query = Booking::query();
+        // 1. DATA UNTUK GRAFIK PENDAPATAN (Filter Waktu)
+        $filter = $request->get('filter', '1month');
+        $revenueQuery = DB::table('payments')->where('status', 'diverifikasi');
 
         if ($filter == '5days') {
-            $query->where('created_at', '>=', now()->subDays(5));
+            $revenueQuery->where('created_at', '>=', now()->subDays(5));
         } elseif ($filter == '1week') {
-            $query->where('created_at', '>=', now()->subWeek());
+            $revenueQuery->where('created_at', '>=', now()->subWeek());
         } elseif ($filter == '1year') {
-            $query->where('created_at', '>=', now()->subYear());
+            $revenueQuery->where('created_at', '>=', now()->subYear());
         } else { // 1month
-            $query->where('created_at', '>=', now()->subMonth());
+            $revenueQuery->where('created_at', '>=', now()->subMonth());
         }
 
-        // Ambil data untuk grafik (maksimal 10 data agar rapi)
-        $chartData = $query->orderBy('created_at', 'asc')->take(10)->get();
+        // Group by tanggal (harian) untuk grafik batang
+        $chartData = $revenueQuery->select(
+                DB::raw('DATE(created_at) as date'),
+                DB::raw('SUM(amount) as total')
+            )
+            ->groupBy('date')
+            ->orderBy('date', 'asc')
+            ->take(10)
+            ->get();
 
-        return view('admin.dashboard', compact('totalBookings', 'pendingVerifications', 'totalRevenue', 'recentBookings', 'chartData', 'filter'));
+        // 2. DATA UNTUK MOBIL TERLARIS (Top 5)
+        $topCars = DB::table('bookings')
+            ->join('cars', 'bookings.car_id', '=', 'cars.id')
+            ->select('cars.name', DB::raw('COUNT(bookings.id) as total_sewa'))
+            ->whereIn('bookings.status', ['dikonfirmasi', 'sedang_disewa', 'selesai']) // Hanya hitung yang berhasil
+            ->groupBy('cars.id', 'cars.name')
+            ->orderBy('total_sewa', 'desc')
+            ->take(5)
+            ->get();
+
+        return view('admin.dashboard', compact('totalBookings', 'pendingVerifications', 'totalRevenue', 'recentBookings', 'chartData', 'filter', 'topCars'));
     }
 
     public function bookings()
